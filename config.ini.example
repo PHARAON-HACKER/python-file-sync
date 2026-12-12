@@ -1,0 +1,6 @@
+[sync]
+LOCAL_DIR=sync-source
+REMOTE_DIR=/skillbox-sync-test
+TOKEN=
+INTERVAL=10
+LOG_FILE=sync.log
