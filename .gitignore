@@ -2,10 +2,10 @@
 /CODEX_PROMPT.md
 /WORK_PLAN.md
 /Task_3_*.md
-.env
+*.env
 .env.*
 !.env.example
-config.ini
+*.ini
 *.log
 .venv*/
 venv/

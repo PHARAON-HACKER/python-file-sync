@@ -31,6 +31,12 @@ class Synchronizer:
         self.delay = max(self.delay, getattr(error, "retry_after", 0))
         self.logger.error(f"{action} — {detail}")
 
+    def _file_error(self, action, error):
+        delay = getattr(error, "retry_after", 0)
+        if delay:
+            raise SyncError(f"{action} — {error}", delay) from None
+        self._error(action, error)
+
     def _transfer(self, path, local, remote):
         exists = path.name in remote
         if exists and not remote[path.name].md5:
@@ -56,7 +62,8 @@ class Synchronizer:
             try:
                 self._transfer(self.folder / name, local, remote)
             except (OSError, SyncError) as error:
-                self._error(f"Не удалось синхронизировать {name!r}", error)
+                action = f"Не удалось синхронизировать {name!r}"
+                self._file_error(action, error)
                 success = False
         return success
 
@@ -78,7 +85,7 @@ class Synchronizer:
             try:
                 self._remove(name, snapshot.directory)
             except (OSError, SyncError) as error:
-                self._error(f"Не удалось удалить {name!r}", error)
+                self._file_error(f"Не удалось удалить {name!r}", error)
                 success = False
         return success
 
@@ -106,7 +113,8 @@ class Synchronizer:
             self._error("Сверка прервана", error)
         return False
 
-    def run(self, interval, sleep=time.sleep):
+    def run(self, interval, sleep=None):
+        wait = sleep or time.sleep
         while True:
             self.sync_once()
-            sleep(max(interval, self.delay))
+            wait(max(interval, self.delay))

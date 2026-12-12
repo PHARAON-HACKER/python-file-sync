@@ -48,13 +48,17 @@ def validate_paths(source, config, log):
     if source.is_symlink() or source.is_junction():
         raise ConfigError("Укажите в LOCAL_DIR саму папку, без ссылки.")
     folder = source.resolve(strict=True)
+    project = Path(__file__).resolve().parents[1]
+    reserved = ("tests", ".local", "demo", "materials", ".git")
+    if any((project / name).is_relative_to(folder) for name in reserved):
+        raise ConfigError("Выберите отдельную папку без файлов проекта.")
     paths = (config, log, config.resolve(), log.resolve())
     if any(path.is_relative_to(folder) for path in paths):
         raise ConfigError(
             "Храните конфигурацию и LOG_FILE за пределами LOCAL_DIR."
         )
-    if log.resolve() == config.resolve() or log.name.lower() in (
-        ".env", "config.ini"
+    if log.resolve() == config.resolve() or log.name.lower().endswith(
+        (".env", ".ini")
     ):
         raise ConfigError("Выберите отдельный LOG_FILE для журнала.")
     if log.exists() and (not log.is_file() or log.stat().st_nlink > 1):

@@ -49,7 +49,10 @@ def check_status(response, expected, folder=False):
         429: "слишком много запросов",
         507: "недостаточно места на Диске",
     }
-    reason = reasons.get(code, "неожиданный ответ сервера")
+    default = "сервер временно недоступен" if 500 <= code < 600 else (
+        "неожиданный ответ сервера"
+    )
+    reason = reasons.get(code, default)
     if folder and code == 404:
         reason = "папка не найдена, проверьте REMOTE_DIR"
     if folder and code in (400, 401, 403, 404):
@@ -103,7 +106,9 @@ def operation_path(link):
 
 def parse_file(item):
     modified = item.get("modified")
-    if item.get("type") != "file" or not isinstance(modified, str):
+    if not isinstance(modified, str) or not modified:
+        raise SyncError("Не удалось проверить время файла.")
+    if item.get("type") != "file":
         raise SyncError("Не удалось проверить тип или время файла.")
     checksum = item.get("md5")
     if not isinstance(checksum, str):
@@ -126,7 +131,9 @@ def page_items(data, folder, offset, total):
     items = page.get("items")
     if type(count) is not int or type(limit) is not int or limit <= 0:
         raise SyncError("Неполные сведения о странице Диска.")
-    if page.get("offset") != offset or total not in (None, count):
+    if type(page.get("offset")) is not int or page["offset"] != offset:
+        raise SyncError("Неверное смещение страницы Диска.")
+    if total not in (None, count):
         raise SyncError("Список Диска изменился при чтении страниц.")
     if not isinstance(items, list) or len(items) != min(limit, count - offset):
         raise SyncError("Получена неполная страница Диска.")

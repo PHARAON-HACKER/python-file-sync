@@ -57,10 +57,14 @@ def regular_version(path):
 def open_regular(path):
     before = regular_version(path)
     with open(path, "rb") as stream:
-        if version(os.fstat(stream.fileno())) != before:
+        # На Windows lstat и fstat могут по-разному трактовать ctime.
+        # Сравниваем ctime только между двумя вызовами одного вида.
+        opened = version(os.fstat(stream.fileno()))
+        if opened[:4] != before[:4]:
             raise SyncError("Файл изменился при открытии.")
         yield stream
-        if regular_version(path) != before:
+        after = version(os.fstat(stream.fileno()))
+        if after != opened or regular_version(path) != before:
             raise SyncError("Файл изменился во время чтения или отправки.")
 
 
