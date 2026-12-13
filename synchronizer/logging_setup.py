@@ -1,6 +1,5 @@
-"""Оба адаптера записывают строки в UTF-8 и выводят их на консоль."""
+"""Вывод сообщений через Loguru с маскированием токена."""
 
-import logging
 from contextlib import contextmanager
 
 from .errors import ConfigError
@@ -21,46 +20,23 @@ class SafeLogger:
 
 
 @contextmanager
-def standard_logger(stream):
-    logger = logging.Logger("synchroniser", level=logging.INFO)
-    formatter = logging.Formatter(
-        "%(name)s %(asctime)s %(levelname)s %(message)s"
-    )
-    for handler in (logging.StreamHandler(stream), logging.StreamHandler()):
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-    try:
-        yield logger
-    finally:
-        for handler in logger.handlers[:]:
-            logger.removeHandler(handler)
-            handler.close()
-
-
-@contextmanager
-def platform_logger(stream):
+def open_log(settings):
     from loguru import logger
 
-    sink = logger.add(
-        stream, level="INFO", diagnose=False,
-        format=(
-            "synchroniser {time:YYYY-MM-DD HH:mm:ss,SSS} {level} {message}"
-        ),
-    )
-    try:
-        yield logger
-    finally:
-        logger.remove(sink)
-
-
-@contextmanager
-def open_log(settings):
     try:
         stream = settings.log_file.open("a", encoding="utf-8")
     except OSError:
         raise ConfigError(
             "Не удалось открыть LOG_FILE. Проверьте каталог и права записи."
         ) from None
-    adapter = standard_logger if settings.legacy else platform_logger
-    with stream, adapter(stream) as logger:
-        yield SafeLogger(logger, settings.token)
+    with stream:
+        sink = logger.add(
+            stream, level="INFO", diagnose=False,
+            format=(
+                "synchroniser {time:YYYY-MM-DD HH:mm:ss,SSS} {level} {message}"
+            ),
+        )
+        try:
+            yield SafeLogger(logger, settings.token)
+        finally:
+            logger.remove(sink)

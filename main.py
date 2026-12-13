@@ -1,4 +1,4 @@
-"""Консольная точка входа для обоих вариантов задания."""
+"""Консольный запуск сервиса синхронизации файлов."""
 
 import argparse
 import sys
@@ -17,7 +17,7 @@ def arguments(argv):
         "Лишние облачные файлы попадут в корзину."
     )
     parser.add_argument(
-        "--config", default=".env", help="файл .env или config.ini"
+        "--config", default=".env", help="путь к файлу настроек .env"
     )
     parser.add_argument(
         "--once", action="store_true", help="выполнить один цикл"

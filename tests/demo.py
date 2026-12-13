@@ -60,14 +60,13 @@ def scenario(folder, server):
     raise KeyboardInterrupt
 
 
-def run_demo(legacy):
-    mode = "config.ini + logging" if legacy else ".env + loguru"
-    print(f"Локальный HTTP-стенд 127.0.0.1  /  {mode}")
+def run_demo():
+    print("Локальный HTTP-стенд 127.0.0.1  /  .env + loguru")
     with temporary_folder() as directory, local_disk() as server:
         root = Path(directory)
         folder = root / "Локальные файлы"
         folder.mkdir()
-        config = write_config(root, legacy)
+        config = write_config(root)
         steps = scenario(folder, server)
         next(steps)
         with patch("synchronizer.sync.time.sleep", lambda _: next(steps)):
@@ -80,6 +79,5 @@ def run_demo(legacy):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--legacy", action="store_true", help="режим DOCX")
-    run_demo(parser.parse_args().legacy)
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    run_demo()

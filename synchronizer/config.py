@@ -1,6 +1,5 @@
-"""Два формата настроек, единая проверка значений."""
+"""Чтение и проверка параметров из файла .env."""
 
-import configparser
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -15,17 +14,12 @@ class Settings:
     token: str = field(repr=False)
     interval: int
     log_file: Path
-    legacy: bool
 
 
-def read_config(path, legacy):
+def read_config(path):
+    from dotenv import dotenv_values
+
     with path.open(encoding="utf-8-sig") as stream:
-        if legacy:
-            parser = configparser.ConfigParser(interpolation=None)
-            parser.read_file(stream)
-            return parser["sync"]
-        from dotenv import dotenv_values
-
         return dotenv_values(stream=stream, interpolate=False)
 
 
@@ -67,15 +61,13 @@ def validate_paths(source, config, log):
 
 def load_settings(filename=".env"):
     path = Path(filename).absolute()
-    legacy = path.name.lower().endswith(".ini")
-    if not legacy and not path.name.lower().endswith(".env"):
-        raise ConfigError("Используйте файл .env или .ini.")
+    if not path.name.lower().endswith(".env"):
+        raise ConfigError("Укажите файл настроек с расширением .env.")
     try:
-        values = read_config(path, legacy)
-    except (OSError, UnicodeError, configparser.Error, KeyError):
+        values = read_config(path)
+    except (OSError, UnicodeError):
         raise ConfigError(
-            "Проверьте наличие и формат файла настроек (UTF-8), "
-            "для INI нужна секция [sync]."
+            "Проверьте наличие файла .env, права чтения и кодировку UTF-8."
         ) from None
     token = required(values, "TOKEN")
     if not token.isascii() or not token.isprintable() or " " in token:
@@ -89,5 +81,5 @@ def load_settings(filename=".env"):
         raise ConfigError("Проверьте пути LOCAL_DIR и LOG_FILE.") from None
     return Settings(
         source, disk_folder(required(values, "REMOTE_DIR")), token,
-        period(required(values, "INTERVAL")), log, legacy,
+        period(required(values, "INTERVAL")), log,
     )

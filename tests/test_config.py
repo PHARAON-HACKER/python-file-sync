@@ -1,6 +1,4 @@
 import io
-import sys
-import unittest
 from contextlib import redirect_stderr
 from unittest.mock import patch
 
@@ -8,17 +6,16 @@ from main import main
 from synchronizer.config import load_settings
 from synchronizer.errors import ConfigError
 from synchronizer.logging_setup import open_log
-from tests.support import FolderTest, platform_installed, write_config
+from tests.support import FolderTest, write_config
 
 
 class ConfigurationTests(FolderTest):
-    def check_valid(self, legacy):
-        config = write_config(self.root, legacy, LOG_FILE="Файл 100%.log")
+    def test_env(self):
+        config = write_config(self.root, LOG_FILE="Файл 100%.log")
         settings = load_settings(config)
         self.assertEqual(settings.local_dir, self.folder)
         self.assertEqual(settings.remote_dir, "disk:/Тест Диска")
         self.assertEqual(settings.interval, 5)
-        self.assertEqual(settings.legacy, legacy)
         self.assertNotIn(settings.token, repr(settings))
         with open_log(settings) as logger:
             logger.info("Начало")
@@ -29,29 +26,22 @@ class ConfigurationTests(FolderTest):
         self.assertNotIn(settings.token, log)
         self.assertEqual(settings.log_file.name, "Файл 100%.log")
 
-    def test_ini_without_optional_imports(self):
-        with patch.dict(sys.modules, {"dotenv": None, "loguru": None}):
-            self.check_valid(True)
-
-    @unittest.skipUnless(platform_installed(), "Только окружение платформы")
-    def test_env(self):
-        self.check_valid(False)
-
-    def check_missing(self, legacy):
+    def test_env_missing(self):
         fields = ("TOKEN", "INTERVAL", "REMOTE_DIR", "LOCAL_DIR", "LOG_FILE")
         for key in fields:
-            config = write_config(self.root, legacy, **{key: None})
+            config = write_config(self.root, **{key: None})
             with self.subTest(key=key), self.assertRaisesRegex(
                 ConfigError, key
             ):
                 load_settings(config)
 
-    def test_ini_missing(self):
-        self.check_missing(True)
-
-    @unittest.skipUnless(platform_installed(), "Только окружение платформы")
-    def test_env_missing(self):
-        self.check_missing(False)
+    def test_non_env_path_rejected_before_http(self):
+        path = write_config(self.root).rename(self.root / "config.ini")
+        errors = io.StringIO()
+        with patch("main.YandexDisk") as disk, redirect_stderr(errors):
+            self.assertEqual(main(["--config", str(path), "--once"]), 2)
+            disk.assert_not_called()
+        self.assertIn(".env", errors.getvalue())
 
     def test_invalid_period(self):
         for value in ("0", "-1", "", "1.5", "inf", "утро", "9" * 100):
@@ -61,14 +51,13 @@ class ConfigurationTests(FolderTest):
             ):
                 load_settings(path)
 
-    def test_unreadable_or_bad_syntax(self):
-        path = self.root / "config.ini"
-        with self.assertRaises(ConfigError):
+    def test_missing_or_unreadable_env(self):
+        path = self.root / ".env"
+        with self.assertRaisesRegex(ConfigError, r"\.env"):
             load_settings(path)
-        for text in ("[other]", "[", "TOKEN=bad", "[sync]\na=1\na=2"):
-            path.write_text(text, encoding="utf-8")
-            with self.assertRaises(ConfigError):
-                load_settings(path)
+        path.write_bytes(b"TOKEN=\xff")
+        with self.assertRaisesRegex(ConfigError, "UTF-8"):
+            load_settings(path)
 
     def test_missing_source_is_not_created(self):
         config = write_config(self.root, LOCAL_DIR="нет папки")

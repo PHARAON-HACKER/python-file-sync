@@ -3,12 +3,7 @@
 import hashlib
 import tempfile
 import unittest
-from importlib.util import find_spec
 from pathlib import Path
-
-
-def platform_installed():
-    return bool(find_spec("dotenv") and find_spec("loguru"))
 
 
 def md5(content):
@@ -21,7 +16,7 @@ def temporary_folder():
     return tempfile.TemporaryDirectory(dir=parent)
 
 
-def write_config(root, legacy=True, **updates):
+def write_config(root, **updates):
     values = {
         "LOCAL_DIR": "Локальные файлы",
         "REMOTE_DIR": "/Тест Диска",
@@ -30,9 +25,10 @@ def write_config(root, legacy=True, **updates):
         "LOG_FILE": "sync.log",
     }
     values.update(updates)
-    lines = ["[sync]"] if legacy else []
-    lines.extend(f"{k}={v}" for k, v in values.items() if v is not None)
-    path = root / ("config.ini" if legacy else ".env")
+    lines = (
+        f"{key}={value}" for key, value in values.items() if value is not None
+    )
+    path = root / ".env"
     path.write_text("\n".join(lines), encoding="utf-8-sig")
     return path
 

@@ -1,17 +1,16 @@
 import io
 import os
-import unittest
 from contextlib import chdir, redirect_stderr
 from unittest.mock import patch
 
 from main import main
 from tests.http_stand import local_disk
-from tests.support import FolderTest, platform_installed, write_config
+from tests.support import FolderTest, write_config
 
 
 class ApplicationTests(FolderTest):
-    def scenario(self, legacy):
-        config = write_config(self.root, legacy)
+    def test_env_real_http(self):
+        config = write_config(self.root).rename(self.root / "stand.env")
         args = ["--config", str(config), "--once"]
         empty = self.write("Пустой #1 + %.txt", b"")
         updated = self.write("версия", b"abc")
@@ -51,12 +50,8 @@ class ApplicationTests(FolderTest):
         self.assertNotIn("stand-only", log)
         self.assertNotIn("Authorization", log)
 
-    def test_ini_real_http(self):
-        self.scenario(True)
-
-    @unittest.skipUnless(platform_installed(), "Только окружение платформы")
     def test_default_command_starts_without_waiting(self):
-        write_config(self.root, legacy=False)
+        write_config(self.root)
         self.write("новый")
         with local_disk() as disk, chdir(self.root), patch(
             "synchronizer.sync.time.sleep", side_effect=KeyboardInterrupt
@@ -64,10 +59,6 @@ class ApplicationTests(FolderTest):
             self.assertEqual(main([]), 0)
             self.assertEqual(disk.files, {"новый": b"abc"})
             sleep.assert_called_once_with(5)
-
-    @unittest.skipUnless(platform_installed(), "Только окружение платформы")
-    def test_env_real_http(self):
-        self.scenario(False)
 
     def test_cli_invalid_token_and_missing_cloud_folder(self):
         with local_disk() as server, redirect_stderr(io.StringIO()):
