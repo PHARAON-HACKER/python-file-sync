@@ -16,5 +16,6 @@ demo/
 demo*.zip
 test_data/
 sync-source/
+/sync_test/
 .idea/
 .vscode/
